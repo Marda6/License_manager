@@ -2408,9 +2408,9 @@ img.mc-ftgl{width:24px;height:14px;flex:none;}
 .thr-name input{flex:1 1 auto;min-width:0;padding:0;border:0;outline:0;background:transparent;
   color:var(--ec-fg-96);font:400 12px/16px var(--ec-font);}
 .thr-op .tconf-btn{flex:0 0 auto;min-width:56px;}
-.thr-op .tconf-btn.thr-ok{background:color-mix(in srgb, var(--ec-green) 10%, transparent);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ec-green) 25%, transparent);color:var(--ec-fg-100);}
-.thr-op .tconf-btn.thr-ok:hover{background:color-mix(in srgb, var(--ec-green) 16%, transparent);}
+/* Save: the system's primary button (System setup's .su-btn.pri) — solid green, its own text colour per theme */
+.thr-op .tconf-btn.thr-ok{background:var(--ec-green);box-shadow:none;color:var(--th-on-green, #04150e);font-weight:500;}
+.thr-op .tconf-btn.thr-ok:hover{background:var(--th-green-hover, #00b578);}
 /* the inspector's side: Thread library is a dropdown of the libraries with the window's own square button next to
    it (.rowbtn, lit while the window is open); a value typed in */
 .irow .input.editing{background:var(--ec-fg-8);box-shadow:inset 0 0 0 1px var(--ec-green);}
@@ -2449,3 +2449,147 @@ body.thr-rs-nesw,body.thr-rs-nesw *{cursor:nesw-resize !important;}
 .thr-in:focus{background:var(--ec-fg-8);box-shadow:inset 0 0 0 1px var(--ec-green);}
 .thr-in.bad{box-shadow:inset 0 0 0 1px var(--tpe-danger);}
 .thr-row > .thr-auto{color:var(--ec-fg-48);}
+
+/* ===== Holes (holes.js) — CAM-1516: the Hole tab of a drilling operation, Holes recognition and Hole windows.
+   The Links window's frame (.arw), opaque; both stand at the free view's left edge, the head drags them ===== */
+.hl-win{z-index:56;}
+.hl-win .arw-head{padding:0;cursor:grab;touch-action:none;}
+.hl-win .arw-close{margin-left:auto;}
+.hl-body{display:flex;flex-direction:column;min-height:0;}
+.hl-rec{width:640px;max-width:calc(100% - 16px);}
+.hl-ed{width:320px;}
+/* Find: one block, two columns of 24px rows — a label (fg-56) and its controls; Type's toggles are the tree
+   toolbar's (on = fg-8 + inset fg-16), with how many holes each lets through */
+/* two columns — what a hole is (Type, Diameter) wider than where it is (Thread, Plane) — and a hairline between them
+   (fg-8, the window's own), a grid column of its own: .hl-vdiv */
+.hl-find{display:grid;grid-template-columns:minmax(0, 1.7fr) 1px minmax(0, 1fr);column-gap:8px;row-gap:4px;margin-top:8px;}
+.hl-vdiv{grid-column:2;grid-row:1 / 3;margin:2px 0;background:var(--ec-fg-8);}
+.hl-f{display:flex;align-items:center;gap:8px;height:24px;min-width:0;}
+.hl-fl{flex:0 0 56px;padding-left:4px;color:var(--ec-fg-56);font:400 12px/16px var(--ec-font);white-space:nowrap;}
+.hl-fl2{flex:0 0 auto;padding:0;}
+.hl-fc{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:2px;}
+.hl-win .thr-fit{height:24px;}
+/* a toggle that is off keeps a faint outline: it reads as a button, not as text */
+.hl-win .thr-fit:not(.on){box-shadow:inset 0 0 0 1px var(--ec-fg-8);}
+.hl-fl[data-pic],.hl-type{cursor:help;}
+.hl-type{cursor:pointer;}
+.hl-fl[data-pic]:hover{color:var(--ec-fg-96);}
+.hl-type.on i{color:var(--ec-fg-72);}
+.hl-in{flex:0 0 auto;}
+.hl-dash,.hl-u{color:var(--ec-fg-48);font:400 12px/16px var(--ec-font);padding:0 2px;}
+.hl-u{margin-right:6px;}
+.hl-dd{flex:1 1 auto;height:20px;border:0;cursor:pointer;padding:2px 2px 2px 4px;border-radius:4px;text-align:left;}
+.hl-find .tgl{margin-right:6px;}
+/* the results: one grid for the head and the rows — a checkbox, the centre, the size, the plane, the thread */
+.hl-res{display:flex;align-items:center;gap:8px;height:24px;padding-left:4px;}
+.hl-found{flex:1 1 auto;color:var(--ec-fg-56);font:400 12px/16px var(--ec-font);font-variant-numeric:tabular-nums;}
+.hl-found b{font-weight:500;color:var(--ec-fg-96);}
+.hl-hd,.hl-row{display:grid;grid-template-columns:20px repeat(7, minmax(44px, 1fr)) 52px minmax(64px, 1.2fr);column-gap:4px;align-items:center;}
+.hl-hd{margin-top:4px;height:25px;box-sizing:border-box;padding:0 4px;border-bottom:1px solid var(--ec-fg-8);}
+.hl-c{text-align:right;color:var(--ec-fg-56);font:500 11px/14px var(--ec-font);white-space:nowrap;cursor:help;
+  border-radius:4px;padding:2px 0;}
+.hl-c:hover{color:var(--ec-fg-96);}
+.hl-c[data-pic="Thread"],.hl-c[data-pic="Plane"]{text-align:left;}
+.hl-list{height:var(--hl-list-h, 249px);margin:2px -6px 0 0;overflow-y:auto;scrollbar-gutter:stable;display:flex;flex-direction:column;gap:1px;}
+.hl-row{height:24px;flex:0 0 24px;box-sizing:border-box;padding:0 4px;border-radius:4px;cursor:pointer;
+  color:var(--ec-fg-72);font:400 12px/16px var(--ec-font);font-variant-numeric:tabular-nums;}
+.hl-row > span{text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hl-row > .hl-pl,.hl-row > .hl-th{text-align:left;}
+.hl-row > .hl-pl,.hl-c[data-pic="Plane"]{padding-left:8px;}
+.hl-row > .hl-th{color:var(--ec-fg-96);}
+.hl-row:hover{background:var(--ec-fg-4);}
+.hl-row.sel{background:var(--ec-fg-12);color:var(--ec-fg-96);}
+/* a group: the count spans the centre's columns, the size on its row; the centres under it, quiet */
+.hl-grp{color:var(--ec-fg-96);}
+.hl-row > .hl-gn{grid-column:span 3;display:flex;align-items:center;gap:2px;text-align:left;color:var(--ec-fg-96);}
+.hl-chev{flex:0 0 12px;color:var(--ec-fg-56);border-radius:2px;transition:transform .12s;}
+.hl-chev:hover{color:var(--ec-fg-96);background:var(--ec-fg-8);}
+.hl-grp.folded .hl-chev{transform:rotate(-90deg);}
+.hl-one{color:var(--ec-fg-56);}
+.hl-ck{display:flex;align-items:center;justify-content:center;}
+.hl-win .chk{position:relative;display:block;width:14px;height:14px;flex:0 0 14px;box-sizing:border-box;border-radius:4px;
+  border:1px solid var(--ec-fg-24);background:transparent;cursor:pointer;}
+.hl-win .chk:hover{border-color:var(--ec-fg-48);}
+.hl-win .chk.on,.hl-win .chk.mixed{background:var(--st-green);border-color:var(--st-green);}
+.hl-win .chk.on::after{content:"";position:absolute;left:2.5px;top:3px;width:7px;height:3.5px;
+  border:solid var(--th-on-green, #0e1010);border-width:0 0 1.5px 1.5px;transform:rotate(-45deg);}
+.hl-win .chk.mixed::after{content:"";position:absolute;left:3px;right:3px;top:5.25px;height:1.5px;background:var(--th-on-green, #0e1010);}
+/* the foot: what the checked holes go to, Cancel and Add (Add as the thread window's Save) */
+.hl-foot{display:flex;align-items:center;gap:8px;margin-top:8px;}
+.hl-note{flex:1 1 auto;min-width:0;padding-left:4px;color:var(--ec-fg-56);font:400 12px/16px var(--ec-font);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* Add: the primary button of the system (System setup's .su-btn.pri) — solid green, its own text colour per theme */
+.hl-foot .tconf-btn.thr-ok{background:var(--ec-green);box-shadow:none;color:var(--th-on-green, #04150e);font-weight:500;}
+.hl-foot .tconf-btn.thr-ok:hover{background:var(--th-green-hover, #00b578);}
+.hl-foot .tconf-btn:disabled{opacity:.4;cursor:default;}
+.hl-foot .tconf-btn.hl-del{min-width:0;background:transparent;box-shadow:none;color:var(--tpe-danger);}
+.hl-foot .tconf-btn.hl-del:hover{background:var(--tpe-danger-bg);}
+/* Hole: the inspector's rows (.irow), real fields in Core's .input; a value that does not do — the red ring */
+.hl-rows{display:flex;flex-direction:column;gap:2px;margin-top:8px;}
+.hl-r{cursor:default;}
+.hl-iv input{flex:1 1 auto;min-width:0;padding:0;border:0;outline:0;background:transparent;
+  color:var(--ec-fg-72);font:400 12px/16px var(--ec-font);font-variant-numeric:tabular-nums;}
+.hl-iv i{flex:0 0 auto;padding:0 2px 0 4px;font-style:normal;color:var(--ec-fg-48);font:400 12px/16px var(--ec-font);}
+.hl-iv:hover{background:var(--ec-fg-8);}
+.hl-iv:focus-within{background:var(--ec-fg-8);box-shadow:inset 0 0 0 1px var(--ec-green);}
+.hl-iv:focus-within input{color:var(--ec-fg-96);}
+.hl-iv.bad,.hl-in.bad{box-shadow:inset 0 0 0 1px var(--tpe-danger);}
+.hl-edd{flex:1 1 0;min-width:0;height:20px;border:0;cursor:pointer;padding:2px 2px 2px 4px;border-radius:4px;text-align:left;}
+.hl-cv{font-variant-numeric:tabular-nums;}
+/* the section in the tooltip: the size asked for lit green, the rest quiet */
+.hl-tip{max-width:none;width:240px;}
+.hl-tip .hl-pic{display:block;width:224px;height:132px;margin:2px 0 6px;color:var(--ec-fg-100);
+  border-radius:4px;background:var(--ec-fg-4);}
+/* the Hole tab: the sizes as group rows (Ø × depth, the thread as a chip, the plane, how many), the centres under them */
+#irows .hl-tg .ilbl,#irows .hl-th .ilbl{flex:1 1 auto;}
+.hl-sum{padding:2px 6px 4px;color:var(--ec-fg-48);font:400 11px/16px var(--ec-font);}
+.hl-tg .rlabel span{font-variant-numeric:tabular-nums;}
+.hl-tchip{flex:0 0 auto;margin-left:4px;padding:0 4px;border-radius:4px;background:var(--ec-fg-8);color:var(--ec-fg-72);font:400 11px/16px var(--ec-font);}
+.hl-pln{flex:0 0 auto;margin-left:6px;color:var(--ec-fg-48);font:400 11px/16px var(--ec-font);}
+.hl-cnt{flex:0 0 auto;padding:0 6px;color:var(--ec-fg-56);font:400 12px/16px var(--ec-font);font-variant-numeric:tabular-nums;}
+.hl-th .rlabel span{color:var(--ec-fg-72);font-variant-numeric:tabular-nums;}
+.hl-xyzv i{font-style:normal;color:var(--ec-fg-32);}
+.hl-empty{padding:8px 6px;color:var(--ec-fg-48);font:400 12px/18px var(--ec-font);}
+.hl-empty b{font-weight:500;color:var(--ec-fg-72);}
+.titlectl .tact.ticn.on,.tact.ticn.on{background:var(--ec-fg-12);color:var(--ec-fg-96);}
+
+/* review fixes: the group's type, holes the operation has already, the planes' warning, the note */
+.hl-row > .hl-gn b{font-weight:500;}
+.hl-row > .hl-gn{color:var(--ec-fg-72);}
+.hl-row > .hl-gn b{color:var(--ec-fg-96);}
+.hl-row.had{color:var(--ec-fg-48);}
+.hl-row.had > .hl-th,.hl-row.had > .hl-gn,.hl-row.had > .hl-gn b{color:var(--ec-fg-48);}
+.hl-had{color:var(--ec-fg-48);cursor:default;}
+.hl-hadn{color:var(--ec-fg-56);}
+.hl-note b{font-weight:500;color:var(--ec-fg-96);}
+/* the status window's note (.stp-mod): the warning glyph, amber text, the action on the right */
+.hl-warn{display:flex;align-items:center;gap:8px;min-height:24px;margin-top:8px;padding-left:4px;}
+.hl-warn[hidden]{display:none;}
+.hl-warn .i16{flex:0 0 16px;}
+.hl-warn span{flex:1 1 auto;min-width:0;color:var(--ec-amber, #ebc14a);font:400 12px/16px var(--ec-font);}
+.hl-warn-b{flex:0 0 auto;height:20px;padding:0 8px;border:0;border-radius:4px;cursor:pointer;background:var(--ec-fg-8);
+  color:var(--ec-fg-96);font:400 12px/16px var(--ec-font);white-space:nowrap;}
+.hl-warn-b:hover{background:var(--ec-fg-12);}
+.hl-added{color:var(--st-green);}
+.hl-warnt{color:var(--ec-amber, #ebc14a);cursor:help;}
+.hl-dd .v{white-space:pre;}
+
+/* Type: three toggles across the row (as wide as Diameter's fields), each with the window's checkbox — on reads as
+   checked, off as an empty box; the count at the right, quiet */
+#hlTypes .hl-type{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:6px;padding:0 8px 0 6px;text-align:left;}
+#hlTypes .hl-type span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+#hlTypes .hl-type .hl-n{margin-left:auto;font-style:normal;color:var(--ec-fg-48);}
+#hlTypes .hl-type.on .hl-n{color:var(--ec-fg-72);}
+#hlTypes .hl-type:not(.on){color:var(--ec-fg-56);}
+#hlTypes .hl-type .chk{pointer-events:none;}
+/* Diameter: from / to share the room, tolerance fixed — the row ends where Type ends */
+.hl-in[data-f="dmin"],.hl-in[data-f="dmax"]{flex:1 1 0;min-width:36px;width:auto;}
+
+/* a toggle with a checkbox (Type, Group): the box says on / off, so the button keeps one look — a faint ring, no fill;
+   hover fg-4; off — the text a step quieter */
+.hl-win .thr-fit.hl-cbtn,.hl-win .thr-fit.hl-cbtn.on{background:transparent;box-shadow:inset 0 0 0 1px var(--ec-fg-12);color:var(--ec-fg-96);}
+.hl-win .thr-fit.hl-cbtn:hover{background:var(--ec-fg-4);}
+.hl-win .thr-fit.hl-cbtn:not(.on){color:var(--ec-fg-56);}
+.hl-cbtn{display:flex;align-items:center;gap:6px;}
+.hl-cbtn .chk{pointer-events:none;}
+#hlGroup{padding:0 8px 0 6px;}

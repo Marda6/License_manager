@@ -670,8 +670,12 @@
     // the Toolpath edits tab (tpedit.js) owns the 3D toolpath view: it shows only while the tab is open;
     // the drawing panel (also tpedit.js) shows on the Job tab too
     if(window.tpeTab) window.tpeTab(tab === 'Edits', tab);
+    var H = window.ENCY_HOLES;
+    if(H) H.rendered(tab === 'Hole');
     if(tab==='Tool'){ renderToolTab(); return; }
     if(tab==='Edits' && window.tpeRender){ titleCtl.innerHTML = ''; irows.classList.remove('ro'); window.tpeRender(); return; }
+    // a drilling operation's Hole tab: its holes and the Holes recognition / Hole windows (holes.js)
+    if(tab==='Hole' && H){ titleCtl.innerHTML = ''; irows.classList.remove('ro'); H.render(tree.querySelector('.trow.tsel')); return; }
     titleCtl.innerHTML = '';
     irows.classList.remove('ro');
     var cfg = PARAMS[tab] || [];
@@ -757,7 +761,7 @@
     // (the observer below fires on any class change in the tree — only a new selection counts)
     var selNow = sel || null, moved = selNow !== railSel;
     railSel = selNow;
-    if(ctx === railCtx && !force){ if(moved && ctx === 'operation:thread' && railCur === 'Parameters') railOpen(railCur); return; }
+    if(ctx === railCtx && !force){ if(moved && ((ctx === 'operation:thread' && railCur === 'Parameters') || (ctx === 'operation:drill' && railCur === 'Hole'))) railOpen(railCur); return; }
     var was = railCtx;
     railCtx = ctx;
     var list = railList();
