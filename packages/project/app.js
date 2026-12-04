@@ -717,7 +717,7 @@
   // the only optional tabs (operation): switched in the More overlay, off by default as in ENCY;
   // everything else follows the context
   var RAIL_OPT = {Transformation:false, Macro:false, Part:false, Workpiece:false};
-  var DRILL_RE = /drill|tapping|reaming|countersink/i;
+  var DRILL_RE = /drill|tapping|reaming|countersink|thread mill/i;   // thread milling works on holes too: its Hole tab has the thread
   var THREAD_RE = /thread/i;   // a threading operation: its Parameters tab is the cycle with the thread form
   var railTabs = document.getElementById('railTabs'), railMore = document.getElementById('railMore');
   var railCur = 'Tool', railCtx = '', railOver = [], railSel = null;

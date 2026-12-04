@@ -50,7 +50,9 @@
     });
   });
   // the same hole size: one group (diameter, depth, thread, plane, type)
-  function sizeKey(o){ return [o.type || '', nS(o.d), nS(o.h), nS(o.zmax), nS(o.zmin), o.thread || '', (o.n || [0, 0, 1]).join(',')].join('|'); }
+  // the thread belongs to thread milling only: there the holes carry it (and group by it), for any other operation
+  // it is hidden — as in ENCY (tm(), set by the operation the Hole tab shows)
+  function sizeKey(o){ return [o.type || '', nS(o.d), nS(o.h), nS(o.zmax), nS(o.zmin), tm() ? o.thread || '' : '', (o.n || [0, 0, 1]).join(',')].join('|'); }
   // the plane by its normal: an axis reads as one ("−Z"), any other as its three numbers
   function planeTxt(n){
     var ax = ['X', 'Y', 'Z'], k = -1, c = 0;
@@ -64,6 +66,17 @@
   var cur = null;   // the drilling operation the Hole tab shows
   function holes(){ if(!cur) return []; var k = cur.dataset.id; return OPS[k] || (OPS[k] = []); }
   function opName(){ var n = cur && cur.querySelector('.rlabel span'); return n ? n.textContent.trim() : 'the operation'; }
+  function tm(){ return /thread mill/i.test(opName()); }   // a thread milling operation
+
+  /* ---------- a hole's thread (thread milling): ENCY's Thread section — the library record or the user's own.
+     {name, lib, type ID / OD, p (step, mm), starts, d1 (minor = the hole's D), dmaj, dir Right / Left, taper, src} ---------- */
+  function isoLib(){ return (window.ENCY_THREAD_LIBS || []).filter(function(l){ return l.id === 'iso-metric-screw-thread'; })[0]; }
+  function thFrom(name, d){
+    var left = /-LH$/i.test(name || ''), base = (name || '').replace(/-LH$/i, ''), L = isoLib();
+    var r = L && L.rows.filter(function(x){ return x[0] === base; })[0];
+    if(r) return {name:name, lib:L.name, type:'ID', p:r[3], starts:L.starts, d1:d, dmaj:r[1], dir:left ? 'Left' : 'Right', taper:false, src:'library'};
+    return {name:'', lib:L ? L.name : '', type:'ID', p:1, starts:1, d1:d, dmaj:Math.round((d + 1.0825) * 1000) / 1000, dir:'Right', taper:false, src:'custom'};
+  }
 
   /* ---------- the hole's section: one drawing for both windows. The part hatched, the hole cut in it, the plane's
      normal on top; the size asked for lit green (the tree's T#), the rest quiet. k: D, H, Zmax, Zmin, Center (Xc
@@ -227,17 +240,18 @@
       // Find: one block — what used to be Search options and Filter options; two columns. A label's hover shows
       // what it means on the hole's section
       '<div class="hl-find"><div class="hl-vdiv"></div>' +
-        '<div class="hl-f"><span class="hl-fl">Type</span><span class="hl-fc" id="hlTypes"></span></div>' +
-        '<div class="hl-f"><span class="hl-fl">Thread</span><span class="hl-fc"><button class="dropdown hl-dd" id="hlThr"><span class="v"></span><img class="i16" src="' + A.ddchev + '" alt=""></button></span></div>' +
-        '<div class="hl-f"><span class="hl-fl" data-pic="D">Diameter</span><span class="hl-fc">' + inp('dmin', F.dmin, 0, DMIN) + '<span class="hl-dash">–</span>' + inp('dmax', F.dmax, 0, DMAX) +
+        '<div class="hl-f hl-at-type"><span class="hl-fl">Type</span><span class="hl-fc" id="hlTypes"></span></div>' +
+        // Thread: thread milling only (any other operation does not see the thread)
+        (!tm() ? '' : '<div class="hl-f hl-at-thr"><span class="hl-fl">Thread</span><span class="hl-fc"><button class="dropdown hl-dd" id="hlThr"><span class="v"></span><img class="i16" src="' + A.ddchev + '" alt=""></button></span></div>') +
+        '<div class="hl-f hl-at-d"><span class="hl-fl" data-pic="D">Diameter</span><span class="hl-fc">' + inp('dmin', F.dmin, 0, DMIN) + '<span class="hl-dash">–</span>' + inp('dmax', F.dmax, 0, DMAX) +
           '<span class="hl-u">mm</span><span class="hl-fl hl-fl2" data-pic="Tol">±</span>' + inp('tol', F.tol, 44) + '</span></div>' +
-        '<div class="hl-f"><span class="hl-fl" data-pic="PlaneF">Plane</span><span class="hl-fc"><button class="dropdown hl-dd" id="hlPl"><span class="v"></span><img class="i16" src="' + A.ddchev + '" alt=""></button></span></div>' +
+        '<div class="hl-f hl-at-pl"><span class="hl-fl" data-pic="PlaneF">Plane</span><span class="hl-fc"><button class="dropdown hl-dd" id="hlPl"><span class="v"></span><img class="i16" src="' + A.ddchev + '" alt=""></button></span></div>' +
       '</div>' +
       '<div class="line arw-div"></div>' +
       // the results: how many found / shown, Group
       '<div class="hl-res"><span class="hl-found" id="hlFound"></span><button class="thr-fit hl-cbtn" id="hlGroup" role="checkbox" title="The same holes in one row — size, type, plane and thread; their centres under it"><i class="chk"></i><span>Group</span></button></div>' +
       '<div class="hl-hd">' + '<span class="hl-ck" data-all title="Check / uncheck every hole shown"><i class="chk"></i></span>' +
-        COLS.map(function(c){ return '<span class="hl-c" data-pic="' + c[0] + '">' + c[1] + '</span>'; }).join('') + '</div>' +
+        COLS.filter(function(c){ return c[0] !== 'Thread' || tm(); }).map(function(c){ return '<span class="hl-c" data-pic="' + c[0] + '">' + c[1] + '</span>'; }).join('') + '</div>' +
       '<div class="hl-list" id="hlList"></div>' +
       // the foot: a warning while the checked holes lie on several planes, then where they go, Cancel / Add
       '<div class="hl-warn" id="hlWarn" hidden></div>' +
@@ -251,7 +265,7 @@
     var s = part !== 'pos', pl = planeTxt(o.n);
     return (part === 'size' ? '' : '<span>' + n3(o.x) + '</span><span>' + n3(o.y) + '</span><span>' + n3(o.z) + '</span>') +
       (s ? '<span>' + n3(o.d) + '</span><span>' + n3(o.h) + '</span><span>' + n3(o.zmax) + '</span><span>' + n3(o.zmin) + '</span>' +
-        '<span class="hl-pl" title="Normal ' + o.n.map(nS).join(', ') + '">' + pl + '</span><span class="hl-th">' + esc(o.thread) + '</span>' : '');
+        '<span class="hl-pl" title="Normal ' + o.n.map(nS).join(', ') + '">' + pl + '</span>' + (tm() ? '<span class="hl-th">' + esc(o.thread) + '</span>' : '') : '');
   }
   function recSync(){
     have = {}; holes().forEach(function(o){ have[posKey(o)] = 1; });
@@ -262,7 +276,7 @@
       return '<button class="thr-fit hl-cbtn hl-type' + (F.types[t[0]] ? ' on' : '') + '" data-type="' + t[0] + '" data-pic="' + t[0] + '" role="checkbox" aria-checked="' + !!F.types[t[0]] + '">' +
         '<i class="' + chkCls(F.types[t[0]] ? 1 : 0) + '"></i><span>' + t[1] + '</span><i class="hl-n">' + c + '</i></button>';
     }).join('');
-    rec.querySelector('#hlThr .v').textContent = threadTxt();
+    var thb = rec.querySelector('#hlThr .v'); if(thb) thb.textContent = threadTxt();
     rec.querySelector('#hlPl .v').textContent = F.plane ? planeName(F.plane) + '  ·  normal ' + normTxt(F.plane) : 'Any';
     var gb = rec.querySelector('#hlGroup'); gb.classList.toggle('on', F.group); gb.setAttribute('aria-checked', F.group); gb.querySelector('.chk').className = chkCls(F.group ? 1 : 0);
     // the list: groups — the size on the group's row with its type, the centres under it; a group of one hole is one
@@ -323,6 +337,9 @@
     // the plane to start on: the operation's own holes', else the model's most common one
     var mine = holes()[0];
     F.plane = mine ? nKey(mine.n || [0, 0, 1]) : planes(false)[0].k;
+    // thread milling looks for threaded holes; any other operation does not filter by the thread
+    F.thread = tm() ? '+' : '';
+    rec.classList.toggle('no-thr', !tm());
     recBuild(); rec.classList.add('open'); recSync(); recFit(); btnSync();
   }
   function recClose(){ rec.classList.remove('open'); tipHide(); MENU.close(); btnSync(); }
@@ -461,7 +478,8 @@
       if(!checked[o.id] || !meets(o)) return;
       if(inOp(o)){ skip++; return; }
       have[posKey(o)] = 1; n++;
-      a.push({x:o.x, y:o.y, z:o.z, d:o.d, h:o.h, zmax:o.zmax, zmin:o.zmin, thread:o.thread, n:o.n.slice(), type:o.type, tip:'Off', inv:false, fresh:true});
+      a.push({x:o.x, y:o.y, z:o.z, d:o.d, h:o.h, zmax:o.zmax, zmin:o.zmin, thread:o.thread, n:o.n.slice(), type:o.type, tip:'Off', inv:false, src:'model', fresh:true,
+        th:tm() && o.thread ? thFrom(o.thread, o.d) : null});
     });
     recClose();
     added = 'Added ' + n + (n === 1 ? ' hole' : ' holes') + (skip ? ' · ' + skip + ' already here' : '');
@@ -476,32 +494,51 @@
   var E = null, editI = -1, centerOpen = true;   // the hole being made / edited (a copy), its index (−1: new)
   // threads that fit the diameter: ISO metric whose minor diameter or tap drill is within 0.1 mm of D
   function threadsFor(d){
-    var L = (window.ENCY_THREAD_LIBS || []).filter(function(l){ return l.id === 'iso-metric-screw-thread'; })[0];
+    var L = isoLib();
     if(!L || d == null) return [];
     return L.rows.map(function(r){ return {name:r[0], off:Math.min(Math.abs(r[2] - d), r[4] != null ? Math.abs(r[4] - d) : 9)}; })
       .filter(function(x){ return x.off <= 0.1; }).sort(function(a, b){ return a.off - b.off; }).slice(0, 8);
   }
-  function row(k, label, ctl, ind){
-    return '<div class="irow hl-r" data-pic="' + k + '"><div class="ilbl"><div class="itl' + (ind ? ' i1' : '') + '">' +
-      (k === 'Center' ? '<img class="shev exp" src="' + A['shev-open'] + '" alt="">' : '<i class="shev"></i>') +
-      '<span class="rlabel"><span>' + label + '</span></span></div></div><div class="ictl' + (/tgl/.test(ctl) ? ' between' : '') + '">' + ctl + '</div></div>';
+  // a row: k — the section's key for the hint picture, ind — 0 head, 1 under Hole / Thread, 2 under Center; fold — a head's chevron
+  function row(k, label, ctl, ind, fold, bold){
+    return '<div class="irow hl-r' + (fold === false ? ' collapsed' : '') + '" data-pic="' + k + '"><div class="ilbl"><div class="itl' + (ind === 1 ? ' i1' : ind === 2 ? ' i2' : '') + '">' +
+      (fold != null ? '<img class="shev exp" data-fold="' + k + '" src="' + A['shev-open'] + '" alt="">' : '<i class="shev"></i>') +
+      '<span class="rlabel"><span' + (bold ? ' class="hl-b"' : '') + '>' + label + '</span></span></div></div><div class="ictl' + (/tgl/.test(ctl) ? ' between' : '') + '">' + ctl + '</div></div>';
   }
-  function fld(k, v, unit){ return '<span class="input hl-iv"><input data-e="' + k + '" value="' + (v == null ? '' : nS(v)) + '" spellcheck="false" autocomplete="off">' + (unit ? '<i>' + unit + '</i>' : '') + '</span>'; }
+  function fld(k, v, unit, ro){ return '<span class="input hl-iv' + (ro ? ' ro' : '') + '"><input data-e="' + k + '" value="' + (v == null ? '' : nS(v)) + '"' + (ro ? ' readonly tabindex="-1"' : '') + ' spellcheck="false" autocomplete="off">' + (unit ? '<i>' + unit + '</i>' : '') + '</span>'; }
   function dd(k, v){ return '<button class="dropdown hl-edd" data-e="' + k + '"><span class="v">' + esc(v) + '</span><img class="i16" src="' + A.ddchev + '" alt=""></button>'; }
+  function tgl(k, on){ return '<img class="tgl' + (on ? ' on' : '') + '" data-e="' + k + '" src="' + A[on ? 'tgl-on' : 'tgl-off'] + '" alt="">'; }
+  var holeOpen = true, thrOpen = true;
+  function thHead(t){ return t.src === 'library' && t.name ? t.name + ' from library' : 'Custom'; }
+  // the rows as ENCY's Hole editing: the Hole section (its source — from the CAD model or made by hand), then — for
+  // thread milling only — the Thread section; any other operation has no thread rows at all
   function edBuild(){
-    ed.querySelector('.arw-title').textContent = editI < 0 ? 'New hole' : 'Hole';
-    eb.innerHTML =
-      '<div class="hl-rows">' +
-        row('Center', 'Center', '<span class="roval hl-cv">(' + [E.x, E.y, E.z].map(nS).join('; ') + ')</span>') +
-        (centerOpen ? row('Xc', 'X', fld('x', E.x, 'mm'), 1) + row('Yc', 'Y', fld('y', E.y, 'mm'), 1) + row('Zc', 'Z', fld('z', E.z, 'mm'), 1) : '') +
-        row('D', 'Diameter', fld('d', E.d, 'mm')) +
-        row('Thread', 'Thread', dd('thread', E.thread || 'None')) +
-        row('Zmax', 'Z max', fld('zmax', E.zmax, 'mm')) +
-        row('Zmin', 'Z min', fld('zmin', E.zmin, 'mm')) +
-        row('H', 'H', fld('h', E.h, 'mm')) +
-        row('Tip', 'Drill tip compensation', dd('tip', E.tip)) +
-        row('Normal', 'Inverse normal', '<img class="tgl' + (E.inv ? ' on' : '') + '" data-e="inv" src="' + A[E.inv ? 'tgl-on' : 'tgl-off'] + '" alt="">') +
-      '</div>' +
+    ed.querySelector('.arw-title').textContent = editI < 0 ? 'New hole' : 'Hole editing';
+    var t = E.th, h = '<div class="hl-rows">' +
+      row('Hole', 'Hole', dd('src', E.src === 'model' ? 'from CAD model' : 'Manually'), 0, holeOpen, true);
+    if(holeOpen){
+      h += row('Center', 'Center', '<span class="roval hl-cv">(' + [E.x, E.y, E.z].map(nS).join('; ') + ')</span>', 1, centerOpen) +
+        (centerOpen ? row('Xc', 'X', fld('x', E.x, 'mm'), 2) + row('Yc', 'Y', fld('y', E.y, 'mm'), 2) + row('Zc', 'Z', fld('z', E.z, 'mm'), 2) : '') +
+        row('D', 'Diameter', fld('d', E.d, 'mm'), 1) +
+        row('Zmax', 'Z max', fld('zmax', E.zmax, 'mm'), 1) +
+        row('Zmin', 'Z min', fld('zmin', E.zmin, 'mm'), 1) +
+        row('H', 'H', fld('h', E.h, 'mm'), 1) +
+        row('Tip', 'Drill tip compensation', dd('tip', E.tip), 1) +
+        row('Normal', 'Inverse normal', tgl('inv', E.inv), 1);
+    }
+    if(tm() && t){
+      h += '<div class="line arw-div"></div>' + row('Thread', 'Thread', dd('thr', thHead(t)), 0, thrOpen, true);
+      if(thrOpen) h +=
+        row('Thread', 'Thread library', dd('lib', t.lib || '—'), 1) +
+        row('Thread', 'Thread type', dd('type', t.type), 1) +
+        row('Thread', 'Thread step', fld('p', t.p, 'mm'), 1) +
+        row('Thread', 'Start count', fld('starts', t.starts, '', true), 1) +
+        row('D', 'Minor diameter', fld('d1', E.d, 'mm', true), 1) +
+        row('Thread', 'Major diameter', fld('dmaj', t.dmaj, 'mm'), 1) +
+        row('Thread', 'Thread direction', dd('dir', t.dir), 1) +
+        row('Thread', 'Taper', tgl('taper', t.taper), 1);
+    }
+    eb.innerHTML = h + '</div>' +
       '<div class="hl-foot">' + (editI >= 0 ? btn('hl-del', 'Delete', ' id="hlDel"') : '') + '<span class="hl-note"></span>' +
         btn('', 'Cancel', ' data-x') + btn('thr-ok', editI < 0 ? 'Add' : 'Ok', ' id="hlOk"') + '</div>';
   }
@@ -509,9 +546,12 @@
     if(isOpen(rec)) recClose();
     editI = i;
     var a = holes();
-    E = i >= 0 ? JSON.parse(JSON.stringify(a[i])) : {x:0, y:0, z:0, d:8.5, h:20, zmax:20, zmin:0, thread:'', n:[0, 0, 1], type:'blind', tip:'Off', inv:false};
+    E = i >= 0 ? JSON.parse(JSON.stringify(a[i])) : {x:0, y:0, z:0, d:10.106, h:20, zmax:20, zmin:0, thread:'', n:[0, 0, 1], type:'blind', tip:'Off', inv:false, src:'manual'};
+    if(!E.src) E.src = i >= 0 ? 'model' : 'manual';
+    // thread milling: the hole has its thread — the one recognized, else the library thread that fits its diameter
+    if(tm() && !E.th){ var f = threadsFor(E.d)[0]; E.th = thFrom(E.thread || (f ? f.name : ''), E.d); E.thread = E.th.name || 'Custom'; }
     edBuild(); ed.classList.add('open'); btnSync();
-    var f = ed.querySelector('input[data-e="' + (i >= 0 ? 'd' : 'x') + '"]'); if(f){ f.focus(); f.select(); }
+    var fi = ed.querySelector('input[data-e="' + (i >= 0 ? 'd' : 'x') + '"]'); if(fi){ fi.focus(); fi.select(); }
   }
   function edClose(){ ed.classList.remove('open'); tipHide(); MENU.close(); E = null; btnSync(); }
   function edOk(){
@@ -521,45 +561,65 @@
     if(editI >= 0) a[editI] = E; else a.push(E);
     edClose(); render(); flash();
   }
+  // a value of the thread typed in: the thread is the user's own from then on (the head reads Custom)
+  function custom(){ var t = E.th; t.src = 'custom'; t.name = ''; E.thread = 'Custom'; var v = ed.querySelector('.hl-edd[data-e="thr"] .v'); if(v) v.textContent = thHead(t); }
+  function pickThread(name){ E.th = thFrom(name, E.d); E.thread = E.th.name || 'Custom'; edBuild(); }
   ed.addEventListener('click', function(e){
     if(e.target.closest('[data-x]')){ edClose(); return; }
     if(e.target.closest('#hlOk')){ edOk(); return; }
     if(e.target.closest('#hlDel')){ holes().splice(editI, 1); edClose(); render(); return; }
-    if(e.target.closest('.hl-r[data-pic="Center"] .shev')){ centerOpen = !centerOpen; edBuild(); return; }
-    var t = e.target.closest('.tgl[data-e="inv"]');
-    if(t){ E.inv = !E.inv; t.classList.toggle('on', E.inv); t.src = A[E.inv ? 'tgl-on' : 'tgl-off']; return; }
+    var fo = e.target.closest('.shev[data-fold]');
+    if(fo){
+      var fk = fo.dataset.fold;
+      if(fk === 'Center') centerOpen = !centerOpen; else if(fk === 'Hole') holeOpen = !holeOpen; else thrOpen = !thrOpen;
+      edBuild(); return;
+    }
+    var t = e.target.closest('.tgl[data-e]');
+    if(t){
+      var on;
+      if(t.dataset.e === 'inv') on = E.inv = !E.inv; else { on = E.th.taper = !E.th.taper; custom(); }
+      t.classList.toggle('on', on); t.src = A[on ? 'tgl-on' : 'tgl-off']; return;
+    }
     var d = e.target.closest('.hl-edd');
     if(d){
       e.stopPropagation();
       if(d.classList.contains('dd-open')){ MENU.close(); return; }
-      var items;
-      if(d.dataset.e === 'tip') items = ['Off', 'On'].map(function(v){ return {label:v, cur:E.tip === v, onPick:function(){ E.tip = v; d.querySelector('.v').textContent = v; }}; });
-      else {
+      var k = d.dataset.e, items, th = E.th;
+      function set(v, fn){ return {label:v, cur:d.querySelector('.v').textContent === v, onPick:function(){ fn(v); d.querySelector('.v').textContent = v; }}; }
+      if(k === 'tip') items = ['Off', 'On'].map(function(v){ return set(v, function(){ E.tip = v; }); });
+      else if(k === 'src') items = [set('from CAD model', function(){ E.src = 'model'; }), set('Manually', function(){ E.src = 'manual'; })];
+      else if(k === 'type') items = ['ID', 'OD'].map(function(v){ return set(v, function(){ th.type = v; }); });
+      else if(k === 'dir') items = ['Right', 'Left'].map(function(v){ return set(v, function(){ th.dir = v; custom(); }); });
+      else if(k === 'lib') items = [{label:th.lib || 'ISO metric screw thread', cur:true, title:'The library the thread is taken from (the Thread library window picks from it)'}];
+      else {   // the thread: the library's that fit the hole's diameter, or the user's own
         var fit = threadsFor(E.d);
-        items = [{label:'None', cur:!E.thread, onPick:function(){ E.thread = ''; d.querySelector('.v').textContent = 'None'; }}];
-        if(fit.length){ items.push({head:'Fit Ø ' + nS(E.d) + ' mm'}); fit.forEach(function(x){ items.push({label:x.name, cur:E.thread === x.name, onPick:function(){ E.thread = x.name; d.querySelector('.v').textContent = x.name; }}); }); }
-        else items.push({label:'No ISO thread for Ø ' + nS(E.d) + ' mm', dis:true});
+        items = fit.length ? [{head:'Fit Ø ' + nS(E.d) + ' mm'}] : [{label:'No ISO thread for Ø ' + nS(E.d) + ' mm', dis:true}];
+        fit.forEach(function(x){ items.push({label:x.name + ' from library', cur:th.src === 'library' && th.name === x.name, onPick:function(){ pickThread(x.name); }}); });
+        items.push({sep:true}, {label:'Custom', cur:th.src !== 'library', title:'Your own step and diameters', onPick:function(){ custom(); }});
       }
       MENU.show(d.getBoundingClientRect(), items, d, d.offsetWidth);
       return;
     }
     var r = e.target.closest('.hl-r');
-    if(r){ ed.querySelectorAll('.hl-r').forEach(function(x){ x.classList.toggle('sel', x === r); }); var i = r.querySelector('input'); if(i && e.target.tagName !== 'INPUT') i.focus(); }
+    if(r){ ed.querySelectorAll('.hl-r').forEach(function(x){ x.classList.toggle('sel', x === r); }); var i = r.querySelector('input:not([readonly])'); if(i && e.target.tagName !== 'INPUT') i.focus(); }
   });
-  // typing: H = Z max − Z min — Z max or Z min changes H, H moves Z min; the centre's line follows X Y Z
+  // typing: H = Z max − Z min — Z max or Z min changes H, H moves Z min; the centre's line follows X Y Z; the minor
+  // diameter is the hole's; a thread value typed in makes the thread Custom
   ed.addEventListener('input', function(e){
-    var i = e.target.closest('input[data-e]'); if(!i) return;
-    var k = i.dataset.e, v = num(i.value), bad = v == null || (k === 'd' && v <= 0) || (k === 'h' && v < 0);
+    var i = e.target.closest('input[data-e]'); if(!i || i.readOnly) return;
+    var k = i.dataset.e, v = num(i.value), bad = v == null || ((k === 'd' || k === 'p' || k === 'dmaj') && v <= 0) || (k === 'h' && v < 0);
     i.parentNode.classList.toggle('bad', bad);
     if(bad) return;
+    function set(key, val){ var f = ed.querySelector('input[data-e="' + key + '"]'); if(f && f !== i){ f.value = nS(val); f.parentNode.classList.remove('bad'); } }
+    if(k === 'p' || k === 'dmaj'){ E.th[k] = v; custom(); return; }
     E[k] = v;
-    function set(key){ var f = ed.querySelector('input[data-e="' + key + '"]'); if(f && f !== i){ f.value = nS(E[key]); f.parentNode.classList.remove('bad'); } }
-    if(k === 'zmax' || k === 'zmin'){ E.h = Math.round((E.zmax - E.zmin) * 1000) / 1000; set('h'); }
-    if(k === 'h'){ E.zmin = Math.round((E.zmax - E.h) * 1000) / 1000; set('zmin'); }
+    if(k === 'zmax' || k === 'zmin'){ E.h = Math.round((E.zmax - E.zmin) * 1000) / 1000; set('h', E.h); }
+    if(k === 'h'){ E.zmin = Math.round((E.zmax - E.h) * 1000) / 1000; set('zmin', E.zmin); }
     if(/^[xyz]$/.test(k)) ed.querySelector('.hl-cv').textContent = '(' + [E.x, E.y, E.z].map(nS).join('; ') + ')';
-    // a thread that no longer fits the diameter goes
-    if(k === 'd' && E.thread && !threadsFor(E.d).some(function(x){ return x.name === E.thread; })){
-      E.thread = ''; ed.querySelector('.hl-edd[data-e="thread"] .v').textContent = 'None';
+    if(k === 'd' && E.th){
+      E.th.d1 = v; set('d1', v);
+      // a library thread that no longer fits the diameter: the thread becomes the user's own
+      if(E.th.src === 'library' && !threadsFor(v).some(function(x){ return x.name === E.th.name.replace(/-LH$/i, ''); })) custom();
     }
   });
   ed.addEventListener('focusin', function(e){
@@ -603,7 +663,7 @@
         var ii = by[k], o = a[ii[0]], f = gFold[k];
         h += '<div class="irow hl-tg' + (f ? ' collapsed' : '') + '" data-g="' + esc(k) + '"><div class="ilbl"><div class="itl">' +
           '<img class="shev exp" src="' + A['shev-open'] + '" alt=""><span class="rlabel"><span>Ø ' + nS(o.d) + ' × ' + nS(o.h) + '</span></span>' +
-          (o.thread ? '<span class="hl-tchip">' + esc(o.thread) + '</span>' : '') + '<span class="hl-pln">' + planeTxt(o.n || [0, 0, 1]) + '</span></div></div>' +
+          (tm() && o.thread ? '<span class="hl-tchip">' + esc(o.thread) + '</span>' : '') + '<span class="hl-pln">' + planeTxt(o.n || [0, 0, 1]) + '</span></div></div>' +
           '<span class="hl-cnt">' + ii.length + '</span></div>';
         if(!f) ii.forEach(function(i){
           var p = a[i];
@@ -662,11 +722,11 @@
     },
     rendered:function(isHole){ if(isHole) return; on = false; if(isOpen(rec)) recClose(); if(isOpen(ed)) edClose(); }
   };
-  // ?holes=recognize | new — opens the Hole tab of the Drilling operation with that window (for review links)
+  // ?holes=recognize | new (&hop=thread — of Thread milling) — opens the Hole tab of the Drilling operation with that window (for review links)
   var q = /[?&]holes=(recognize|new)/.exec(location.search);
   if(q) setTimeout(function(){
     var r = tree.querySelector('.trow[data-type="operation"]'), all = tree.querySelectorAll('.trow[data-type="operation"]');
-    for(var i = 0; i < all.length; i++){ var n = all[i].querySelector('.rlabel span'); if(n && /drill/i.test(n.textContent)){ r = all[i]; break; } }
+    for(var i = 0; i < all.length; i++){ var n = all[i].querySelector('.rlabel span'); if(n && (/[?&]hop=thread/.test(location.search) ? /thread mill/i : /drill/i).test(n.textContent)){ r = all[i]; break; } }
     if(!r) return;
     r.click();
     setTimeout(function(){
